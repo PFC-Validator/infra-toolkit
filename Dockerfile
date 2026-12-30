@@ -1,53 +1,14 @@
+# Build static jq. The publish workflow only builds linux/amd64 (see
+# .github/workflows/docker-publish.yaml), so no cross toolchain is needed here.
 FROM --platform=$BUILDPLATFORM alpine:3.24 AS build-env
 
 RUN apk add --update --no-cache \
-  automake \
-  autoconf \
-  bash \
-  bison \
-  curl \
-  eudev-dev \
-  flex \
-  gcc \
-  git \
-  libc-dev \
-  libtool \
-  linux-headers \
-  make \
-  wget
-
-ARG TARGETARCH
-ARG BUILDARCH
-
-RUN LIBDIR=/lib; \
-    if [ "${TARGETARCH}" = "arm64" ]; then \
-      ARCH=aarch64; \
-      if [ "${BUILDARCH}" != "arm64" ]; then \
-        wget -c https://musl.cc/aarch64-linux-musl-cross.tgz -O - | tar -xzvv --strip-components 1 -C /usr; \
-        LIBDIR=/usr/aarch64-linux-musl/lib; \
-        mkdir -p $LIBDIR; \
-      fi; \
-    elif [ "${TARGETARCH}" = "amd64" ]; then \
-      ARCH=x86_64; \
-      if [ "${BUILDARCH}" != "amd64" ]; then \
-        wget -c https://musl.cc/x86_64-linux-musl-cross.tgz -O - | tar -xzvv --strip-components 1 -C /usr; \
-        LIBDIR=/usr/x86_64-linux-musl/lib; \
-        mkdir -p $LIBDIR; \
-      fi; \
-    fi;
-
-# Build minimal busybox
-WORKDIR /
-# busybox v1.36.1 (GitHub mirror: git.busybox.net is flaky from build envs; mirror lags upstream - bump again when it catches up)
-RUN git clone -b 1_36_1 --single-branch --depth 1 https://github.com/mirror/busybox
-WORKDIR /busybox
-ADD busybox.min.config .config
-RUN if [ "${TARGETARCH}" = "arm64" ] && [ "${BUILDARCH}" != "arm64" ]; then \
-      export CC=aarch64-linux-musl-gcc; \
-    elif [ "${TARGETARCH}" = "amd64" ] && [ "${BUILDARCH}" != "amd64" ]; then \
-      export CC=x86_64-linux-musl-gcc; \
-    fi; \
-    yes "" | make oldconfig; \
+    autoconf \
+    automake \
+    gcc \
+    git \
+    libc-dev \
+    libtool \
     make
 
 # Static jq
@@ -59,7 +20,7 @@ RUN autoreconf -fi;\
   make LDFLAGS=-all-static
 
 # Build the existing helper CLIs against the dependencies locked in tools/go.mod.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS go-tools
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS go-tools
 WORKDIR /src
 COPY tools/go.mod tools/go.sum ./
 RUN go mod download
@@ -70,8 +31,11 @@ FROM boxboat/config-merge:0.2.3 AS config-merge
 
 FROM alpine:3.24
 
+# `apk upgrade` first so the packages shipped by the alpine:3.24 tag pick up
+# every security fix published for the 3.24 branch since that tag was cut.
 RUN apk upgrade --no-cache && apk add --no-cache \
   aria2 \
+  busybox-static \
   curl \
   lz4 \
   nano \
@@ -83,8 +47,11 @@ RUN apk upgrade --no-cache && apk add --no-cache \
   wget \
   zstd
 
-# Install busybox
-COPY --from=build-env /busybox/busybox /busybox/busybox
+# Install busybox.
+# Alpine's statically linked busybox package is used instead of an upstream
+# release built from source: Alpine backports security fixes to it for the life
+# of the release and `apk upgrade` above picks them up on every rebuild.
+RUN mkdir -p /busybox && cp /bin/busybox.static /busybox/busybox
 
 # Install jq
 COPY --from=build-env /jq/jq /usr/local/bin/jq

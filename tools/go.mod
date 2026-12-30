@@ -1,6 +1,6 @@
 module github.com/PFC-Validator/infra-toolkit/tools
 
-go 1.27.4
+go 1.27.5
 
 tool (
 	github.com/a8m/envsubst/cmd/envsubst
@@ -28,8 +28,8 @@ require (
 	github.com/spf13/cobra v1.2.1 // indirect
 	github.com/spf13/pflag v1.0.5 // indirect
 	github.com/tomwright/dasel v1.26.0 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 )
