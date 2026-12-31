@@ -1,0 +1,36 @@
+# Weekly dependency update PRs. Pull requests build the image without pushing
+# (see docker-publish.yaml), so these PRs get a build check before merge.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(ci)
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Dependabot lints every file whose name contains "Dockerfile" at the repo
+  # root: Dockerfile, native.Dockerfile, node.Dockerfile.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    ignore:
+      # New base OS / toolchain majors need a deliberate rebuild, not an
+      # automated PR; minor and patch tags still update.
+      - dependency-name: alpine
+        update-types: ["version-update:semver-major"]
+      - dependency-name: golang
+        update-types: ["version-update:semver-major"]
+    groups:
+      docker:
+        patterns: ["*"]
